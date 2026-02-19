@@ -8,6 +8,12 @@ export default function SettingsPage() {
   const [syncStatus, setSyncStatus] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [plaidClientId, setPlaidClientId] = useState("");
+  const [plaidSecret, setPlaidSecret] = useState("");
+  const [plaidEnv, setPlaidEnv] = useState("development");
+  const [plaidDisplay, setPlaidDisplay] = useState({ client_id: "", has_secret: false, env: "development" });
+  const [editingPlaid, setEditingPlaid] = useState(false);
+  const [plaidSaved, setPlaidSaved] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("");
   const [newCatColor, setNewCatColor] = useState("#3b82f6");
@@ -23,6 +29,10 @@ export default function SettingsPage() {
       api.getPlaidItems().then((r) => setItems(r.data)),
       api.getSyncStatus().then((r) => setSyncStatus(r.data)),
       api.getCategories().then((r) => setCategories(r.data)),
+      api.getPlaidConfig().then((r) => {
+        setPlaidDisplay(r.data);
+        setPlaidEnv(r.data.env);
+      }),
     ])
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -45,6 +55,17 @@ export default function SettingsPage() {
       // may fail if no items linked
     }
     setSyncing(false);
+    load();
+  };
+
+  const handleSavePlaid = async () => {
+    if (!plaidClientId || !plaidSecret) return;
+    await api.updatePlaidConfig(plaidClientId, plaidSecret, plaidEnv);
+    setPlaidClientId("");
+    setPlaidSecret("");
+    setEditingPlaid(false);
+    setPlaidSaved(true);
+    setTimeout(() => setPlaidSaved(false), 3000);
     load();
   };
 
@@ -175,6 +196,92 @@ export default function SettingsPage() {
           </div>
         ) : (
           <p className="text-gray-500 text-sm">No sync history.</p>
+        )}
+      </div>
+
+      {/* Plaid Configuration */}
+      <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold">Plaid Configuration</h2>
+          {!editingPlaid && (
+            <button
+              onClick={() => setEditingPlaid(true)}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-sm hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              Update Keys
+            </button>
+          )}
+        </div>
+        {plaidSaved && (
+          <p className="text-sm text-green-600 dark:text-green-400 mb-3">
+            Plaid keys updated successfully.
+          </p>
+        )}
+        {editingPlaid ? (
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Client ID</label>
+              <input
+                type="text"
+                value={plaidClientId}
+                onChange={(e) => setPlaidClientId(e.target.value)}
+                placeholder="Enter Plaid Client ID"
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Secret</label>
+              <input
+                type="password"
+                value={plaidSecret}
+                onChange={(e) => setPlaidSecret(e.target.value)}
+                placeholder="Enter Plaid Secret"
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Environment</label>
+              <select
+                value={plaidEnv}
+                onChange={(e) => setPlaidEnv(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm"
+              >
+                <option value="development">Development</option>
+                <option value="sandbox">Sandbox</option>
+                <option value="production">Production</option>
+              </select>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={handleSavePlaid}
+                disabled={!plaidClientId || !plaidSecret}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+              >
+                Save
+              </button>
+              <button
+                onClick={() => { setEditingPlaid(false); setPlaidClientId(""); setPlaidSecret(""); }}
+                className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-gray-500">Client ID</span>
+              <span className="font-mono">{plaidDisplay.client_id || "Not configured"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Secret</span>
+              <span>{plaidDisplay.has_secret ? "••••••••" : "Not configured"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-500">Environment</span>
+              <span className="capitalize">{plaidDisplay.env}</span>
+            </div>
+          </div>
         )}
       </div>
 

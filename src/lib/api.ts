@@ -71,4 +71,11 @@ export const api = {
     request<{ data: any[] }>(`/budgets/summary?month=${month ?? ""}`),
   getCashFlow: (month?: string) =>
     request<{ data: any }>(`/cashflow?month=${month ?? ""}`),
+  getPlaidConfig: () =>
+    request<{ data: { client_id: string; has_secret: boolean; env: string } }>("/settings/plaid"),
+  updatePlaidConfig: (client_id: string, secret: string, env?: string) =>
+    request("/settings/plaid", {
+      method: "POST",
+      body: JSON.stringify({ client_id, secret, env }),
+    }),
 };
