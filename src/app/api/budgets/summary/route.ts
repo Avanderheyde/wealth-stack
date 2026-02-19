@@ -12,7 +12,7 @@ export function GET(request: Request) {
     FROM budgets b
     JOIN categories c ON b.category_id = c.id
     LEFT JOIN transactions t ON t.category_id = c.id
-      AND t.date >= ? || '-01' AND t.date < date(? || '-01', '+1 month')
+      AND t.date >= (? || '-01') AND t.date < date((? || '-01'), '+1 month')
     WHERE b.month = ?
     GROUP BY b.id ORDER BY c.name
   `).all(month, month, month);

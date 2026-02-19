@@ -2,10 +2,12 @@ import { getDb } from "./db";
 import { getPlaidClient } from "./plaid";
 import { decrypt } from "./crypto";
 import { autoCategorize } from "./categories";
-import type { PlaidItem } from "./types";
+import type { PlaidItem, Category } from "./types";
 import { v4 as uuid } from "uuid";
 import fs from "fs";
 import path from "path";
+
+let syncing = false;
 
 export async function syncItem(itemId: string): Promise<{ added: number; modified: number; removed: number }> {
   const db = getDb();
@@ -21,6 +23,9 @@ export async function syncItem(itemId: string): Promise<{ added: number; modifie
 
   const accounts = db.prepare("SELECT id, plaid_account_id FROM accounts WHERE plaid_item_id = ?").all(itemId) as { id: string; plaid_account_id: string }[];
   const accountMap = new Map(accounts.map((a) => [a.plaid_account_id, a.id]));
+
+  // Cache categories once for the entire sync
+  const categories = db.prepare("SELECT * FROM categories").all() as Category[];
 
   let cursor = item.cursor ?? undefined;
   let totalAdded = 0, totalModified = 0, totalRemoved = 0;
@@ -38,7 +43,7 @@ export async function syncItem(itemId: string): Promise<{ added: number; modifie
       const accountId = accountMap.get(txn.account_id);
       if (!accountId) continue;
       const plaidCat = txn.personal_finance_category?.primary ?? txn.category?.join(" > ") ?? "";
-      insertTxn.run(uuid(), accountId, txn.transaction_id, txn.date, txn.name, txn.amount, autoCategorize(plaidCat), plaidCat, txn.pending ? 1 : 0);
+      insertTxn.run(uuid(), accountId, txn.transaction_id, txn.date, txn.name, txn.amount, autoCategorize(plaidCat, categories), plaidCat, txn.pending ? 1 : 0);
     }
 
     const updateTxn = db.prepare("UPDATE transactions SET date = ?, name = ?, amount = ?, plaid_category = ?, pending = ? WHERE plaid_txn_id = ?");
@@ -73,21 +78,27 @@ export async function syncItem(itemId: string): Promise<{ added: number; modifie
 }
 
 export async function syncAll(): Promise<{ results: Record<string, any> }> {
-  const db = getDb();
-  const items = db.prepare("SELECT id, institution_name FROM plaid_items").all() as Pick<PlaidItem, "id" | "institution_name">[];
+  if (syncing) return { results: { skipped: "sync already in progress" } };
+  syncing = true;
+  try {
+    const db = getDb();
+    const items = db.prepare("SELECT id, institution_name FROM plaid_items").all() as Pick<PlaidItem, "id" | "institution_name">[];
 
-  const results: Record<string, any> = {};
-  for (const item of items) {
-    try {
-      results[item.institution_name] = await syncItem(item.id);
-    } catch (error: any) {
-      results[item.institution_name] = { error: error.message };
-      db.prepare("INSERT INTO sync_log (plaid_item_id, status, error_message) VALUES (?, 'error', ?)").run(item.id, error.message);
+    const results: Record<string, any> = {};
+    for (const item of items) {
+      try {
+        results[item.institution_name] = await syncItem(item.id);
+      } catch (error: any) {
+        results[item.institution_name] = { error: error.message };
+        db.prepare("INSERT INTO sync_log (plaid_item_id, status, error_message) VALUES (?, 'error', ?)").run(item.id, error.message);
+      }
     }
-  }
 
-  snapshotNetWorth();
-  return { results };
+    snapshotNetWorth();
+    return { results };
+  } finally {
+    syncing = false;
+  }
 }
 
 function snapshotNetWorth() {
@@ -103,5 +114,5 @@ function snapshotNetWorth() {
   `).get() as { cash: number; investments: number; credit: number; loans: number };
 
   const total = sums.cash + sums.investments - sums.credit - sums.loans;
-  db.prepare("INSERT OR REPLACE INTO net_worth_snapshots (date, cash, investments, credit, loans, total) VALUES (?, ?, ?, ?, ?, ?)").run(today, sums.cash, sums.investments, -sums.credit, -sums.loans, total);
+  db.prepare("INSERT OR REPLACE INTO net_worth_snapshots (date, cash, investments, credit, loans, total) VALUES (?, ?, ?, ?, ?, ?)").run(today, sums.cash, sums.investments, sums.credit, sums.loans, total);
 }

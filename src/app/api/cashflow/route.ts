@@ -10,14 +10,14 @@ export function GET(request: Request) {
   const income = db.prepare(`
     SELECT c.name as category_name, ABS(SUM(t.amount)) as total
     FROM transactions t JOIN categories c ON t.category_id = c.id
-    WHERE t.amount < 0 AND t.date >= ? || '-01' AND t.date < date(? || '-01', '+1 month')
+    WHERE t.amount < 0 AND t.date >= (? || '-01') AND t.date < date((? || '-01'), '+1 month')
     GROUP BY c.id HAVING total > 0 ORDER BY total DESC
   `).all(month, month) as { category_name: string; total: number }[];
 
   const expenses = db.prepare(`
     SELECT c.name as category_name, SUM(t.amount) as total
     FROM transactions t JOIN categories c ON t.category_id = c.id
-    WHERE t.amount > 0 AND t.date >= ? || '-01' AND t.date < date(? || '-01', '+1 month')
+    WHERE t.amount > 0 AND t.date >= (? || '-01') AND t.date < date((? || '-01'), '+1 month')
     GROUP BY c.id HAVING total > 0 ORDER BY total DESC
   `).all(month, month) as { category_name: string; total: number }[];
 

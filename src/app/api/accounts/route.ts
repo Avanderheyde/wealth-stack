@@ -19,7 +19,7 @@ export function GET() {
     credit: grouped.credit.reduce((s, a) => s + a.current_balance, 0),
     loans: grouped.loans.reduce((s, a) => s + a.current_balance, 0),
   };
-  const netWorth = totals.cash + totals.investments + totals.credit + totals.loans;
+  const netWorth = totals.cash + totals.investments - totals.credit - totals.loans;
 
   return NextResponse.json({ data: { accounts: grouped, totals, netWorth } });
 }

@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 export function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const page = parseInt(searchParams.get("page") ?? "1", 10);
-  const limit = parseInt(searchParams.get("limit") ?? "50", 10);
+  const limit = Math.min(parseInt(searchParams.get("limit") ?? "50", 10), 200);
   const account = searchParams.get("account");
   const category = searchParams.get("category");
   const from = searchParams.get("from");

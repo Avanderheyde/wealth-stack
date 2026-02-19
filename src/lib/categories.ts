@@ -1,9 +1,8 @@
 import { getDb } from "./db";
 import type { Category } from "./types";
 
-export function autoCategorize(plaidCategory: string): number {
-  const db = getDb();
-  const categories = db.prepare("SELECT * FROM categories").all() as Category[];
+export function autoCategorize(plaidCategory: string, cachedCategories?: Category[]): number {
+  const categories = cachedCategories ?? (getDb().prepare("SELECT * FROM categories").all() as Category[]);
 
   for (const cat of categories) {
     const mappings: string[] = JSON.parse(cat.plaid_mappings);
