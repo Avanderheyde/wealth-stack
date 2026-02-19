@@ -67,8 +67,8 @@ export function NetWorthChart() {
               tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
             />
             <Tooltip
-              formatter={(v: number) => [
-                `$${v.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+              formatter={(v) => [
+                `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
                 "Net Worth",
               ]}
             />
