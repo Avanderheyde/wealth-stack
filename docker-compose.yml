@@ -1,0 +1,17 @@
+services:
+  wealthstack:
+    build: .
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    volumes:
+      - data:/app/data
+    environment:
+      - PLAID_CLIENT_ID=${PLAID_CLIENT_ID}
+      - PLAID_SECRET=${PLAID_SECRET}
+      - PLAID_ENV=${PLAID_ENV:-development}
+      - CURRENCY=${CURRENCY:-USD}
+      - SYNC_INTERVAL_MINUTES=${SYNC_INTERVAL_MINUTES:-60}
+    restart: unless-stopped
+
+volumes:
+  data:

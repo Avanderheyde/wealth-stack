@@ -1,0 +1,31 @@
+name: wealthstack
+display_name: WealthStack
+description: Self-hosted personal finance. NerdWallet/Monarch alternative. Your data, your server.
+version: 1.0.0
+icon: icon.png
+
+runtime:
+  type: docker-compose
+  entry: docker-compose.yml
+
+expose:
+  port: 3000
+  health: /api/health
+
+volumes:
+  - data:/app/data
+
+config:
+  - key: PLAID_CLIENT_ID
+    description: Your Plaid client ID (free at dashboard.plaid.com)
+  - key: PLAID_SECRET
+    description: Your Plaid secret key
+  - key: PLAID_ENV
+    default: development
+    description: Plaid environment (development or production)
+  - key: CURRENCY
+    default: USD
+    description: Default currency
+  - key: SYNC_INTERVAL_MINUTES
+    default: "60"
+    description: How often to sync transactions (minutes)
